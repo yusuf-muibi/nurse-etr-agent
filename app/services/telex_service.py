@@ -1,6 +1,9 @@
 import httpx
 import os
 from dotenv import load_dotenv
+import logging
+
+logger = logging.getLogger(__name__)
 
 load_dotenv()
 
@@ -29,7 +32,7 @@ class TelexService:
                 response.raise_for_status()
                 return response.json()
         except Exception as e:
-            print(f"Error sending Telex message: {e}")
+            logger.error("Error sending Telex message: %s", e)
             return None
     
     async def register_webhook(self, webhook_url: str):
@@ -51,5 +54,5 @@ class TelexService:
                 response.raise_for_status()
                 return response.json()
         except Exception as e:
-            print(f"Error registering webhook: {e}")
+            logger.error("Error registering webhook: %s", e)
             return None

@@ -1,10 +1,15 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from app.database import engine, Base
+from app.database import engine, Base, SessionLocal
 from app.routers import agent
+from app.security import check_webhook_secret
 from app.services.reminder_service import ReminderService
 from contextlib import asynccontextmanager
+import logging
 import os
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
@@ -18,15 +23,15 @@ async def lifespan(app: FastAPI):
     global reminder_service
     
     # Startup
-    print("🚀 Starting Nurse ETR Assistant...")
+    logger.info("Starting Nurse ETR Assistant")
     reminder_service = ReminderService()
     reminder_service.start()
-    print("✅ Application started successfully!")
+    logger.info("Application started")
     
     yield
     
     # Shutdown
-    print("👋 Shutting down...")
+    logger.info("Shutting down")
     if reminder_service and reminder_service.scheduler:
         reminder_service.scheduler.shutdown()
 
@@ -69,66 +74,57 @@ async def root_post(request: Request):
     Root endpoint - POST
     Handles Telex messages sent to root URL
     """
+    check_webhook_secret(request)
     try:
         body = await request.json()
-        print(f"📨 Received POST to root: {body}")
-        
+        data = body.get('data') if isinstance(body.get('data'), dict) else {}
+
         # Extract message from various possible field names
         message_text = (
-            body.get('message') or 
-            body.get('text') or 
-            body.get('content') or 
-            body.get('data', {}).get('message', '') or
-            body.get('data', {}).get('text', '')
+            body.get('message') or
+            body.get('text') or
+            body.get('content') or
+            data.get('message', '') or
+            data.get('text', '')
         ).strip()
-        
+
         user_id = (
-            body.get('user_id') or 
-            body.get('userId') or 
-            body.get('sender_id') or 
+            body.get('user_id') or
+            body.get('userId') or
+            body.get('sender_id') or
             body.get('from') or
             'telex_user'
         )
-        
+
         if not message_text:
-            print(f"⚠️ No message found in body: {body}")
+            logger.warning("POST / received without a message (fields: %s)", sorted(body.keys()))
             return {
                 "error": "No message found",
-                "received": body,
                 "response": "Please provide a message to process."
             }
-        
-        print(f"📝 Processing: '{message_text}' from {user_id}")
-        
+
+        logger.info("Processing message from %s", user_id)
+
         # Import required modules
         from app.routers.agent import MessageRequest, process_message
-        from app.database import get_db
-        
-        # Create message request
-        message_request = MessageRequest(message=message_text, user_id=user_id)
-        
-        # Get database session
-        db = next(get_db())
-        
-        # Process the message
-        response = await process_message(message_request, db)
-        
-        print(f"✅ Responding with: {response}")
-        
-        return response
-    
-    except Exception as e:
-        print(f"❌ Error in root POST handler: {e}")
-        import traceback
-        traceback.print_exc()
-        
+
+        message_request = MessageRequest(message=message_text, user_id=str(user_id))
+
+        db = SessionLocal()
+        try:
+            return await process_message(message_request, db)
+        finally:
+            db.close()
+
+    except Exception:
+        logger.exception("Error in root POST handler")
+
         error_msg = "Sorry, I encountered an error processing your request."
         return {
             "response": error_msg,
             "text": error_msg,
             "message": error_msg,
             "content": error_msg,
-            "error": str(e)
         }
 
 if __name__ == "__main__":

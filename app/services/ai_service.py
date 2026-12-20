@@ -3,6 +3,9 @@ import os
 import json
 import re
 from dotenv import load_dotenv
+import logging
+
+logger = logging.getLogger(__name__)
 
 load_dotenv()
 
@@ -49,7 +52,7 @@ Return ONLY valid JSON, no explanation.
             result = json.loads(result_text)
             return result
         except Exception as e:
-            print(f"AI parsing error: {e}")
+            logger.warning("AI parsing error: %s", e)
             return {"intent": "unknown", "data": {}}
     
     @staticmethod

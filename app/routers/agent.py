@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
+import logging
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.security import check_webhook_secret
 from app.services.ai_service import AIAgent
 from app.services.patient_service import PatientService
 from app.models.schemas import TelexMessage
@@ -8,13 +10,15 @@ from datetime import datetime, timedelta
 import dateparser
 from pydantic import BaseModel
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/agent", tags=["Agent"])
 
 class MessageRequest(BaseModel):
     message: str
     user_id: str
 
-@router.post("/message")
+@router.post("/message", dependencies=[Depends(check_webhook_secret)])
 async def process_message(data: MessageRequest, db: Session = Depends(get_db)):
     """
     Process incoming messages from Telex
@@ -23,8 +27,8 @@ async def process_message(data: MessageRequest, db: Session = Depends(get_db)):
         message = data.message.strip()
         user_id = data.user_id
         
-        # Log incoming request
-        print(f"📨 Received message from {user_id}: {message}")
+        # Log the request without its content, which can contain patient information
+        logger.info("Received message from %s (%d characters)", user_id, len(message))
         
         if not message:
             return {
@@ -39,8 +43,7 @@ async def process_message(data: MessageRequest, db: Session = Depends(get_db)):
         intent = parsed.get('intent')
         data_dict = parsed.get('data', {})
         
-        print(f"🎯 Detected intent: {intent}")
-        print(f"📋 Extracted data: {data_dict}")
+        logger.info("Detected intent: %s", intent)
         
         response_text = ""
         success = False
@@ -120,7 +123,6 @@ async def process_message(data: MessageRequest, db: Session = Depends(get_db)):
         # Generate natural language response
         response_text = AIAgent.generate_response(intent, success, response_data)
         
-        print(f"✅ Response generated: {response_text[:100]}...")
         
         # Return in multiple formats for compatibility with different systems
         return {
@@ -137,16 +139,13 @@ async def process_message(data: MessageRequest, db: Session = Depends(get_db)):
     
     except Exception as e:
         error_msg = "Sorry, I encountered an error. Please try again."
-        print(f"❌ Error processing message: {e}")
-        import traceback
-        traceback.print_exc()
+        logger.exception("Error processing message")
         
         return {
             "response": error_msg,
             "text": error_msg,
             "message": error_msg,
             "content": error_msg,
-            "error": str(e),
             "success": False,
             "timestamp": datetime.utcnow().isoformat()
         }

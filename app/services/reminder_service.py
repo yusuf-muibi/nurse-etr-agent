@@ -5,6 +5,9 @@ from app.database import SessionLocal
 from datetime import datetime, timedelta
 import httpx
 import os
+import logging
+
+logger = logging.getLogger(__name__)
 
 class ReminderService:
     
@@ -70,10 +73,10 @@ class ReminderService:
         try:
             # This will be implemented when we integrate Telex
             # For now, just print
-            print(f"[REMINDER] {message}")
+            logger.info("[REMINDER] %s", message)
             # TODO: Implement actual Telex API call
         except Exception as e:
-            print(f"Error sending reminder: {e}")
+            logger.error("Error sending reminder: %s", e)
     
     def start(self):
         """Start scheduled tasks"""
@@ -93,4 +96,4 @@ class ReminderService:
             id='appointment_reminders'
         )
         
-        print("✅ Reminder service started")
+        logger.info("Reminder service started")
