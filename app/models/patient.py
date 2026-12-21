@@ -77,6 +77,7 @@ class Appointment(Base):
     appointment_datetime = Column(DateTime, nullable=False)
     notes = Column(Text)
     is_completed = Column(Integer, default=0)
+    reminder_sent_at = Column(DateTime)
     created_at = Column(DateTime, default=datetime.utcnow)
     
     patient = relationship("Patient", back_populates="appointments")

@@ -6,6 +6,7 @@ _db_file = os.path.join(tempfile.mkdtemp(), "test.db")
 os.environ["DATABASE_URL"] = f"sqlite:///{_db_file}"
 os.environ["GEMINI_API_KEY"] = "test-key"
 os.environ.pop("TELEX_WEBHOOK_SECRET", None)
+os.environ.pop("REMINDER_WEBHOOK_URL", None)
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

@@ -7,9 +7,9 @@ An intelligent AI agent that automates nursing tasks in Electronic Treatment Rec
 - **Patient Registration**: Automatically generate unique patient IDs
 - **Vitals Recording**: Track blood pressure, temperature, pulse, respiratory rate, SpO2
 - **Diagnosis Management**: Record doctor diagnoses
-- **Medication Tracking**: Prescribe medications with automated reminders
+- **Medication Tracking**: Prescribe medications and work out the time between doses
 - **Appointment Scheduling**: Schedule and track follow-up appointments
-- **Smart Reminders**: Automated medication and appointment reminders
+- **Reminders**: Medication and appointment reminders sent to a chat webhook you configure
 - **Natural Language Processing**: Interact using everyday language
 
 ## 🚀 Tech Stack
@@ -136,6 +136,19 @@ Required variables in Railway:
 - `TELEX_BOT_TOKEN`
 - `TELEX_API_URL`
 - `DATABASE_URL`
+- `TELEX_WEBHOOK_SECRET` (recommended)
+- `REMINDER_WEBHOOK_URL` (needed for reminders)
+
+## ⏰ Reminders
+
+Set `REMINDER_WEBHOOK_URL` to an incoming webhook of your chat tool. Reminders contain patient details, so the channel must be private. Without the setting, reminders are off and the agent tells the nurse so.
+
+- Doses are checked every 15 minutes and appointments every hour.
+- A reminder counts as sent only when the webhook accepts it. A failed one is tried again on the next check.
+- The payload carries both `message` and `text`. It has not been verified against a live Telex channel.
+- A frequency that cannot be read clearly, such as "as needed", gets no reminder and the nurse is told.
+
+This is a demonstration project, not a certified medical device. Do not rely on it for patient care.
 
 ## 📡 API Endpoints
 
@@ -144,7 +157,7 @@ Required variables in Railway:
 | `/` | GET | Health check |
 | `/agent/message` | POST | Process agent messages |
 | `/agent/health` | GET | Agent health status |
-| `/webhook/telex` | POST | Telex webhook receiver |
+| `/` | POST | Telex message receiver |
 | `/docs` | GET | Interactive API documentation |
 
 ## 🧪 Testing
@@ -172,7 +185,8 @@ curl -X POST https://nurse-etr-agent.up.railway.app/agent/message \
 - Environment variables for sensitive data
 - Input validation using Pydantic
 - Error handling for all operations
-- Webhook signature verification (TODO)
+- Shared secret on incoming webhooks, enforced when `TELEX_WEBHOOK_SECRET` is set
+- Reminder logs carry record ids, never patient details
 
 ## 🤝 Contributing
 

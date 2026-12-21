@@ -13,6 +13,17 @@ load_dotenv()
 genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
 model = genai.GenerativeModel('gemini-2.5-flash')
 
+MEDICATION_REMINDER = {
+    "on": "⏰ Reminders are set for each dose.",
+    "off": "⚠️ Reminders are switched off. Please track the doses yourself.",
+    "unclear": "⚠️ No reminder was set because the frequency was unclear. Try wording such as 'three times daily' or 'every 8 hours'.",
+}
+APPOINTMENT_REMINDER = {
+    "on": "📅 A reminder will be sent within 24 hours of the appointment.",
+    "off": "⚠️ Reminders are switched off.",
+}
+
+
 class AIAgent:
     
     @staticmethod
@@ -72,10 +83,10 @@ Return ONLY valid JSON, no explanation.
             return f"✅ Diagnosis added for Patient {data.get('patient_id')}:\n\n**Doctor:** {data.get('doctor_name')}\n**Diagnosis:** {data.get('diagnosis')}"
         
         elif intent == "prescribe_medication" and success:
-            return f"✅ Medication prescribed for Patient {data.get('patient_id')}:\n\n**Medication:** {data.get('medication_name')}\n**Dosage:** {data.get('dosage')}\n**Frequency:** {data.get('frequency')}\n\n⏰ Reminders have been set automatically."
+            return f"✅ Medication prescribed for Patient {data.get('patient_id')}:\n\n**Medication:** {data.get('medication_name')}\n**Dosage:** {data.get('dosage')}\n**Frequency:** {data.get('frequency')}\n\n{MEDICATION_REMINDER[data.get('reminder', 'off')]}"
         
         elif intent == "schedule_appointment" and success:
-            return f"✅ Appointment scheduled for Patient {data.get('patient_id')}:\n\n**Type:** {data.get('appointment_type')}\n**Date/Time:** {data.get('appointment_datetime')}\n\n📅 Reminder will be sent 24 hours before."
+            return f"✅ Appointment scheduled for Patient {data.get('patient_id')}:\n\n**Type:** {data.get('appointment_type')}\n**Date/Time:** {data.get('appointment_datetime')}\n\n{APPOINTMENT_REMINDER[data.get('reminder', 'off')]}"
         
         elif intent == "query_patient" and success:
             patient = data.get('patient', {})

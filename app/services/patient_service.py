@@ -1,7 +1,8 @@
 from sqlalchemy.orm import Session
 from app.models.patient import Patient, Vitals, Diagnosis, Medication, Appointment
 from app.models.schemas import *
-from datetime import datetime, timedelta
+from app.services.dosing import first_dose_reminder
+from datetime import datetime
 import random
 import string
 
@@ -87,7 +88,7 @@ class PatientService:
             return None
         
         # Calculate next dose time based on frequency
-        next_dose = PatientService.calculate_next_dose(data.get('frequency'))
+        next_dose = first_dose_reminder(data.get('frequency'), datetime.utcnow())
         
         medication = Medication(
             patient_id=patient.id,
@@ -103,27 +104,6 @@ class PatientService:
         db.commit()
         db.refresh(medication)
         return medication
-    
-    @staticmethod
-    def calculate_next_dose(frequency: str) -> datetime:
-        """Calculate next dose time based on frequency"""
-        now = datetime.utcnow()
-        frequency_lower = frequency.lower()
-        
-        if 'once' in frequency_lower or 'daily' in frequency_lower:
-            return now + timedelta(hours=24)
-        elif 'twice' in frequency_lower:
-            return now + timedelta(hours=12)
-        elif 'three times' in frequency_lower or 'thrice' in frequency_lower:
-            return now + timedelta(hours=8)
-        elif 'four times' in frequency_lower:
-            return now + timedelta(hours=6)
-        elif 'every 6 hours' in frequency_lower:
-            return now + timedelta(hours=6)
-        elif 'every 8 hours' in frequency_lower:
-            return now + timedelta(hours=8)
-        else:
-            return now + timedelta(hours=8)  # Default
     
     @staticmethod
     def schedule_appointment(db: Session, data: dict) -> Appointment:
