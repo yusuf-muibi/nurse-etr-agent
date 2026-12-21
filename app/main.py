@@ -1,6 +1,6 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from app.database import engine, Base, SessionLocal
+from app.database import engine, Base, SessionLocal, add_missing_columns
 from app.routers import agent
 from app.security import check_webhook_secret
 from app.services.reminder_service import ReminderService
@@ -13,6 +13,7 @@ logger = logging.getLogger(__name__)
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
+add_missing_columns()
 
 # Initialize reminder service
 reminder_service = None

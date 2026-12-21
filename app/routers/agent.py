@@ -1,3 +1,4 @@
+import os
 from fastapi import APIRouter, Depends, HTTPException, Request
 import logging
 from sqlalchemy.orm import Session
@@ -17,6 +18,13 @@ router = APIRouter(prefix="/agent", tags=["Agent"])
 class MessageRequest(BaseModel):
     message: str
     user_id: str
+
+def reminder_state(has_schedule: bool) -> str:
+    """What the nurse can expect: "on", "off" (no webhook) or "unclear" (frequency not understood)."""
+    if not has_schedule:
+        return "unclear"
+    return "on" if os.getenv("REMINDER_WEBHOOK_URL") else "off"
+
 
 @router.post("/message", dependencies=[Depends(check_webhook_secret)])
 async def process_message(data: MessageRequest, db: Session = Depends(get_db)):
@@ -92,7 +100,8 @@ async def process_message(data: MessageRequest, db: Session = Depends(get_db)):
                     'patient_id': data_dict.get('patient_id'),
                     'medication_name': medication.medication_name,
                     'dosage': medication.dosage,
-                    'frequency': medication.frequency
+                    'frequency': medication.frequency,
+                    'reminder': reminder_state(medication.next_dose_time is not None)
                 }
         
         elif intent == "schedule_appointment":
@@ -111,7 +120,8 @@ async def process_message(data: MessageRequest, db: Session = Depends(get_db)):
                 response_data = {
                     'patient_id': data_dict.get('patient_id'),
                     'appointment_type': appointment.appointment_type,
-                    'appointment_datetime': appointment.appointment_datetime.strftime('%B %d, %Y at %I:%M %p')
+                    'appointment_datetime': appointment.appointment_datetime.strftime('%B %d, %Y at %I:%M %p'),
+                    'reminder': reminder_state(True)
                 }
         
         elif intent == "query_patient":
