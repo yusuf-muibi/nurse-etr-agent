@@ -1,17 +1,16 @@
-import google.generativeai as genai
-import os
 import json
-import re
-from dotenv import load_dotenv
 import logging
+import re
+
+from app.services.gemini import GeminiError, generate_json
 
 logger = logging.getLogger(__name__)
 
-load_dotenv()
-
-# Configure Gemini
-genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
-model = genai.GenerativeModel('gemini-2.5-flash')
+INTENTS = {
+    "register_patient", "record_vitals", "add_diagnosis", "prescribe_medication",
+    "schedule_appointment", "query_patient", "list_reminders",
+}
+UNKNOWN = {"intent": "unknown", "data": {}}
 
 MEDICATION_REMINDER = {
     "on": "⏰ Reminders are set for each dose.",
@@ -52,25 +51,31 @@ Return ONLY valid JSON, no explanation.
 """
         
         try:
-            response = model.generate_content(prompt)
-            result_text = response.text.strip()
-            
-            # Extract JSON from markdown code blocks if present
-            json_match = re.search(r'```(?:json)?\s*(\{.*?\})\s*```', result_text, re.DOTALL)
-            if json_match:
-                result_text = json_match.group(1)
-            
-            result = json.loads(result_text)
-            return result
-        except Exception as e:
-            logger.warning("AI parsing error: %s", e)
-            return {"intent": "unknown", "data": {}}
-    
+            text = generate_json(prompt).strip()
+        except GeminiError as error:
+            return {"intent": "ai_unavailable", "data": {}, "error": error.code}
+
+        # Some models wrap JSON in a code block even when asked not to.
+        block = re.search(r"```(?:json)?\s*(\{.*\})\s*```", text, re.DOTALL)
+        try:
+            result = json.loads(block.group(1) if block else text)
+        except ValueError:
+            logger.warning("The model did not return valid JSON")
+            return dict(UNKNOWN)
+        intent = result.get("intent") if isinstance(result, dict) else None
+        if not isinstance(intent, str) or intent not in INTENTS:
+            return dict(UNKNOWN)
+        data = result.get("data")
+        return {"intent": intent, "data": data if isinstance(data, dict) else {}}
+
     @staticmethod
     def generate_response(intent: str, success: bool, data: dict = None) -> str:
         """
         Generate natural language responses
         """
+        if intent == "ai_unavailable":
+            return "⚠️ The AI service is not available, so nothing was saved. Please try again later or record this yourself."
+
         if intent == "register_patient" and success:
             return f"✅ Patient registered successfully!\n\n**Patient ID:** {data.get('patient_id')}\n**Name:** {data.get('name')}\n\nYou can now record vitals, diagnoses, and medications using this Patient ID."
         

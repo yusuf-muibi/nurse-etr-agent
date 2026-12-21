@@ -133,6 +133,7 @@ Visit: http://localhost:8000/docs
 
 Required variables in Railway:
 - `GEMINI_API_KEY`
+- `GEMINI_MODEL` (optional, default `gemini-3.5-flash-lite`)
 - `TELEX_BOT_TOKEN`
 - `TELEX_API_URL`
 - `DATABASE_URL`
@@ -159,6 +160,21 @@ This is a demonstration project, not a certified medical device. Do not rely on 
 | `/agent/health` | GET | Agent health status |
 | `/` | POST | Telex message receiver |
 | `/docs` | GET | Interactive API documentation |
+
+### When the AI step fails
+
+The reply has `"intent": "ai_unavailable"` and an `error` code, and nothing is saved.
+
+| Code | Meaning |
+|------|---------|
+| `api_key_missing` | `GEMINI_API_KEY` is not set |
+| `api_key_rejected` | Google does not accept the key |
+| `access_denied` | The key's project may not use the Gemini API |
+| `model_not_found` | `GEMINI_MODEL` is wrong or retired |
+| `quota_reached` | Too many requests for the plan |
+| `request_refused`, `service_error`, `unreachable`, `empty_reply` | Other failures, see the logs |
+
+`unknown` means the AI answered but the message was not understood.
 
 ## 🧪 Testing
 

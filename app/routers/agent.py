@@ -1,4 +1,6 @@
 import os
+
+from fastapi.concurrency import run_in_threadpool
 from fastapi import APIRouter, Depends, HTTPException, Request
 import logging
 from sqlalchemy.orm import Session
@@ -47,7 +49,7 @@ async def process_message(data: MessageRequest, db: Session = Depends(get_db)):
             }
         
         # Parse intent using AI
-        parsed = AIAgent.parse_intent(message)
+        parsed = await run_in_threadpool(AIAgent.parse_intent, message)
         intent = parsed.get('intent')
         data_dict = parsed.get('data', {})
         
@@ -142,6 +144,7 @@ async def process_message(data: MessageRequest, db: Session = Depends(get_db)):
             "content": response_text,       # Alternative field name
             "intent": intent,
             "success": success,
+            "error": parsed.get("error"),   # Why the AI step failed, if it did
             "data": response_data,          # Structured data
             "user_id": user_id,            # Echo back user info
             "timestamp": datetime.utcnow().isoformat()
